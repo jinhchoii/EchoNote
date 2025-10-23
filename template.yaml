@@ -1,0 +1,119 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: EchoNote Teams Integration
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: nodejs18.x
+    Environment:
+      Variables:
+        GRAPH_CLIENT_ID: !Ref GraphClientId
+        GRAPH_CLIENT_SECRET: !Ref GraphClientSecret
+        GRAPH_TENANT_ID: !Ref GraphTenantId
+        WEBHOOK_SECRET: !Ref WebhookSecret
+
+Parameters:
+  GraphClientId:
+    Type: String
+    Description: Microsoft Graph Client ID
+  GraphClientSecret:
+    Type: String
+    Description: Microsoft Graph Client Secret
+    NoEcho: true
+  GraphTenantId:
+    Type: String
+    Description: Microsoft Graph Tenant ID
+  WebhookSecret:
+    Type: String
+    Description: Webhook Secret
+    NoEcho: true
+
+Resources:
+  EchoNoteAPI:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda/health.handler
+      Events:
+        Health:
+          Type: Api
+          Properties:
+            Path: /health
+            Method: get
+            RestApiId: !Ref EchoNoteAPI
+
+  TeamsBotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda/teams-bot.handler
+      Events:
+        TeamsBot:
+          Type: Api
+          Properties:
+            Path: /api/messages
+            Method: post
+            RestApiId: !Ref EchoNoteAPI
+
+  WebhookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda/webhook.handler
+      Events:
+        Webhook:
+          Type: Api
+          Properties:
+            Path: /webhooks/msgraph
+            Method: post
+            RestApiId: !Ref EchoNoteAPI
+
+  TeamsWebhookFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda/teams-webhook.handler
+      Events:
+        TeamsWebhook:
+          Type: Api
+          Properties:
+            Path: /teams/webhook
+            Method: post
+            RestApiId: !Ref EchoNoteAPI
+
+  TestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ./
+      Handler: lambda/test.handler
+      Events:
+        Test:
+          Type: Api
+          Properties:
+            Path: /test/full-pipeline
+            Method: post
+            RestApiId: !Ref EchoNoteAPI
+
+Outputs:
+  EchoNoteAPI:
+    Description: "API Gateway endpoint URL for EchoNote"
+    Value: !Sub "https://${EchoNoteAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/"
+  EchoNoteHealth:
+    Description: "Health check endpoint"
+    Value: !Sub "https://${EchoNoteAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/health"
+  EchoNoteBot:
+    Description: "Teams bot endpoint"
+    Value: !Sub "https://${EchoNoteAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/api/messages"
+  EchoNoteWebhook:
+    Description: "Webhook endpoint"
+    Value: !Sub "https://${EchoNoteAPI}.execute-api.${AWS::Region}.amazonaws.com/prod/webhooks/msgraph"
